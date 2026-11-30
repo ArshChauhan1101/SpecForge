@@ -36,9 +36,10 @@ and the official hooks reference (code.claude.com/docs/en/hooks) on 2026-11-30.
 
 ## R3. Passing run state to hooks
 
-- **Decision**: the runner sets environment variables `SPECFORGE_RUN_DIR`, `SPECFORGE_PHASE`
-  (`plan` | `generate`) and `SPECFORGE_DB`. Hooks inherit them from the `claude` process and read
-  `run.json` in the run directory (snapshot path, commit, phase).
+- **Decision**: the runner sets environment variables `SPECFORGE_RUN_DIR` and `SPECFORGE_DB`.
+  Hooks inherit them from the `claude` process. The phase and everything else is read from `run.json`
+  in the run directory, which is the single source of truth. The agent can't edit `run.json`
+  (H3 denies it).
 - **Rationale**: hooks are separate processes. Environment variables plus one JSON file are the
   simplest shared state. No variables means no active run, and every hook then fails closed for
   writes.
@@ -91,7 +92,8 @@ From the reference:
 
 ## R8. Security review step
 
-- **Decision**: a `security-reviewer` subagent (passed with `--agents`) has read-only tools. The
+- **Decision**: a `security-reviewer` subagent (`runtime/.claude/agents/security-reviewer.md`, loaded
+  from the project setting source) has read-only tools. The
   planner must use it before finishing. A SubagentStop hook checks that its report covers data-leak
   risks, auth/authz, input validation and secrets, each with a severity, or sends it back.
 - **Rationale**: it demonstrates SubagentStop and gives the security section a dedicated reviewer.

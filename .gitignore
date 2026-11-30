@@ -6,3 +6,5 @@ __pycache__/
 .env
 data/
 .DS_Store
+# test fixture: a fake target repo that intentionally contains a (fake) .env
+!tests/fixtures/sample_repo/.env

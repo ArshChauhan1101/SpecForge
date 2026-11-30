@@ -68,7 +68,8 @@ Validation (stop gate, generate phase):
 - The set of paths equals the plan's `impacted_files` paths exactly.
 - Every requirement ID exists.
 - Every non-delete change has a file under `output/files/`.
-- No secrets in any output file.
+- No output file adds a secret-like value that is not already in the original file. Pre-existing
+  secrets are a plan finding (`security_risks`), not a delivery blocker.
 - `git apply --check` of the combined patch succeeds on a temp copy of the snapshot.
 
 ## SQLite (`data/specforge.db`)
