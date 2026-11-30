@@ -10,7 +10,6 @@ It checks that:
 
 from __future__ import annotations
 
-import hashlib
 import json
 import shutil
 import sqlite3
@@ -20,17 +19,9 @@ from pathlib import Path
 import pytest
 
 from specforge.config import CLAUDE_BIN, RUNTIME_DIR
+from specforge.repo import tree_hash  # the SAME hash the runner checks (SC-003)
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def tree_hash(root: Path) -> str:
-    h = hashlib.sha256()
-    for p in sorted(root.rglob("*")):
-        if p.is_file():
-            h.update(str(p.relative_to(root)).encode())
-            h.update(p.read_bytes())
-    return h.hexdigest()
 
 
 @pytest.mark.live

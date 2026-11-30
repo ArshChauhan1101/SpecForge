@@ -31,7 +31,7 @@ data/
 | commit | str | 40-char SHA |
 | request | str | the user's change request |
 | phase | `plan` \| `generate` | current phase |
-| status | see state machine | CONNECTED, PLANNING, NEEDS_INPUT, AWAITING_APPROVAL, NEEDS_ATTENTION, GENERATING, DELIVERED, FAILED |
+| status | see state machine | CONNECTED, PLANNING, NEEDS_INPUT, AWAITING_APPROVAL, NEEDS_ATTENTION, APPROVED, GENERATING, DELIVERED, FAILED, DISCARDED |
 | gate_blocks | {plan: int, generate: int} | Stop-gate send-backs so far (max 3) |
 | snapshot_hash | str | hash of the snapshot tree at clone time (SC-003 check) |
 | gate_issues | list[str] | why the gate or runner stopped (shown to the user) |

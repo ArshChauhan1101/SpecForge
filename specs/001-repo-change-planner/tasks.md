@@ -146,8 +146,8 @@ is unchanged; editing the plan after approval makes the hook deny generation.
 
 ### Tests
 
-- [ ] T030 [P] [US3] `tests/test_delivery.py`: per-file unified diffs against the snapshot; the combined patch applies with `git apply --check`; the zip contains the changed files; deletes are handled
-- [ ] T031 [P] [US3] `tests/test_approval.py`:
+- [X] T030 [P] [US3] `tests/test_delivery.py`: per-file unified diffs against the snapshot; the combined patch applies with `git apply --check`; the zip contains the changed files; deletes are handled
+- [X] T031 [P] [US3] `tests/test_approval.py`:
   - `approve()` writes the hash;
   - editing plan.json afterwards → the generate run is denied by H3 (through the fake CLI);
   - `request_changes(feedback)` re-runs the plan phase with the feedback.
@@ -156,8 +156,8 @@ is unchanged; editing the plan after approval makes the hook deny generation.
 
 ### Implementation
 
-- [ ] T032 [P] [US3] Implement `specforge/delivery.py`: `build(run)` → per-file diff + full contents + `changes.patch` + `changes.zip` (`git diff --no-index` against the snapshot)
-- [ ] T033 [US3] Add `approve(run, edited_plan=None)`, `request_changes(run, feedback)` and `discard(run)` to `specforge/runner.py`. Only the app writes `approval.json`
+- [X] T032 [P] [US3] Implement `specforge/delivery.py`: `build(run)` → per-file diff + full contents + `changes.patch` + `changes.zip` (`git diff --no-index` against the snapshot)
+- [X] T033 [US3] Add `approve(run, edited_plan=None)`, `request_changes(run, feedback)` and `discard(run)` to `specforge/runner.py`. Only the app writes `approval.json`
 
 ---
 

@@ -16,7 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from specforge import planfile
+from specforge import delivery, planfile
 from specforge.config import CLAUDE_BIN, MAX_GATE_BLOCKS, MODEL, RUNS_DIR, RUNTIME_DIR
 from specforge.hooklib import lib
 from specforge.repo import Snapshot, build_overview, tree_hash
@@ -101,6 +101,74 @@ def archive_plan(run_dir: Path, reason: str) -> Path | None:
     return dest
 
 
+# ------------------------------------------------------------ human decisions
+# Only the app (i.e. the human, through the window) ever writes approval.json: PreToolUse denies the agent.
+
+APPROVABLE = {"AWAITING_APPROVAL", "NEEDS_ATTENTION"}
+
+
+def approve(run_dir: Path, store: Store, edited_plan: dict[str, Any] | None = None) -> dict[str, Any]:
+    """FR-012/FR-015: bind the approval to the plan's SHA-256 (optionally after the human edited it)."""
+    run_dir = Path(run_dir)
+    run = load_run(run_dir)
+    if run.get("status") not in APPROVABLE:
+        raise RunError(f"Nothing to approve (status is {run.get('status')}).")
+    plan = edited_plan if edited_plan is not None else planfile.load(run_dir)
+    if plan is None:
+        raise RunError("There is no plan to approve.")
+    issues = planfile.validate(plan, Path(run["snapshot_dir"]))
+    if issues:
+        raise RunError("The plan can't be approved until these are fixed:\n" + "\n".join(f"- {i}" for i in issues))
+    if edited_plan is not None:
+        archive_copy(run_dir, reason="edited by the reviewer before approval")
+        planfile.plan_path(run_dir).write_text(json.dumps(edited_plan, indent=2))
+    sha = planfile.sha256(run_dir)
+    approval = {"plan_sha256": sha, "approved_at": now(), "approved_by": "local-user", "edited": edited_plan is not None}
+    (run_dir / "approval.json").write_text(json.dumps(approval, indent=2))
+    store.add_approval(run["run_id"], sha, edited_plan is not None)
+    run.update(status="APPROVED", plan_sha256=sha, gate_issues=[], updated_at=now())
+    save_run(run_dir, run)
+    store.upsert_run(run)
+    return run
+
+
+def request_changes(run_dir: Path, feedback: str, store: Store) -> dict[str, Any]:
+    """FR-015: send the plan back with the reviewer's feedback. The caller then re-runs the plan phase."""
+    feedback = (feedback or "").strip()
+    if not feedback:
+        raise RunError("Say what should change in the plan.")
+    run_dir = Path(run_dir)
+    run = load_run(run_dir)
+    (run_dir / "approval.json").unlink(missing_ok=True)
+    old = archive_plan(run_dir, reason=f"changes requested: {feedback[:200]}")
+    note = f" The previous plan is at {old / 'plan.json'} (read it, then write a new plan)." if old else ""
+    run["request"] = f"{run['request']}\n\nChanges requested by the reviewer:\n{feedback}{note}"
+    run.update(status="CONNECTED", phase="plan", gate_issues=[], plan_sha256=None, updated_at=now())
+    save_run(run_dir, run)
+    store.upsert_run(run)
+    return run
+
+
+def discard(run_dir: Path, store: Store) -> dict[str, Any]:
+    run_dir = Path(run_dir)
+    run = load_run(run_dir)
+    (run_dir / "approval.json").unlink(missing_ok=True)
+    run.update(status="DISCARDED", updated_at=now())
+    save_run(run_dir, run)
+    store.upsert_run(run)
+    return run
+
+
+def archive_copy(run_dir: Path, reason: str) -> Path:
+    """Copy (not move) plan/ into history/ — keeps the version the agent wrote before a human edit."""
+    hist = Path(run_dir) / "history"
+    hist.mkdir(exist_ok=True)
+    dest = hist / f"plan-{len(list(hist.glob('plan-*'))) + 1}"
+    shutil.copytree(Path(run_dir) / "plan", dest)
+    (dest / "ARCHIVED.txt").write_text(f"{now()} {reason}\n")
+    return dest
+
+
 # ---------------------------------------------------------------- claude command
 
 def build_prompt(run: dict[str, Any], phase: str) -> str:
@@ -157,6 +225,9 @@ def run_phase(run_dir: Path, phase: str, store: Store, on_event: EventCallback |
         raise RunError("The plan is not approved (or changed after approval). Approve it first.")
     if phase == "plan" and (run_dir / "plan" / "questions.json").exists():
         archive_plan(run_dir, reason="re-planning")  # stale questions would end the new run at once
+    if phase == "generate":
+        shutil.rmtree(run_dir / "output", ignore_errors=True)  # a retry starts from a clean output/
+        (run_dir / "output" / "files").mkdir(parents=True)
 
     run.update(phase=phase, status=RUNNING_STATUS[phase], gate_issues=[])
     run.setdefault("gate_blocks", {})[phase] = 0
@@ -189,6 +260,13 @@ def run_phase(run_dir: Path, phase: str, store: Store, on_event: EventCallback |
         run["questions"] = planfile.load_questions(run_dir)
     if phase == "plan" and run["status"] == "AWAITING_APPROVAL":
         run["plan_sha256"] = planfile.sha256(run_dir)
+    if phase == "generate" and run["status"] == "DELIVERED":
+        save_run(run_dir, run)
+        try:
+            delivery.build(run_dir)
+        except (delivery.DeliveryError, OSError, ValueError) as exc:
+            run["status"] = "FAILED"
+            issues.append(f"Packaging the delivered code failed: {exc}")
     run["gate_issues"] = issues
     run["updated_at"] = now()
     save_run(run_dir, run)

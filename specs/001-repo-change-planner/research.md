@@ -76,9 +76,11 @@ From the reference:
 ## R6. Code delivery without touching the repo
 
 - **Decision**: in the generate phase the agent writes the full new contents of each file to
-  `output/files/<repo-relative path>`, plus `output/changes.json` (file → requirement IDs). The app
-  computes per-file diffs and one combined patch with `git diff --no-index` against the snapshot.
-  The Stop gate verifies the patch with `git apply --check` on a temporary copy.
+  `output/files/<repo-relative path>`, plus `output/changes.json` (file → requirement IDs). The Stop
+  gate builds per-file git-style diffs and one combined patch from the real files against the
+  snapshot, and verifies it with `git apply --check` on a temporary copy. `delivery.py` reuses the
+  same builder (`_plan_rules.build_patch`). So the patch the user downloads is exactly the one the
+  hook verified.
 - **Rationale**: diffs computed from real files always apply. Diffs written by the model often
   don't.
 

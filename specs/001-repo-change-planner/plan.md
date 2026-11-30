@@ -121,8 +121,9 @@ and shows results.
 ```text
 CONNECTED ──request──▶ PLANNING ──Stop gate passes──▶ AWAITING_APPROVAL
    ▲                      │ (≤3 automatic sends-back)       │  approve (hash plan) / request changes / discard
-   │                      └─gives up─▶ NEEDS_ATTENTION ──────┤
-   │                                                         ▼
+   │          │           └─gives up─▶ NEEDS_ATTENTION ──────┤
+   │          └─questions─▶ NEEDS_INPUT ─answers─▶ PLANNING    ▼  approve → APPROVED
+   │                                                     (request changes → PLANNING; discard → DISCARDED)
    └──── new request ◀── DELIVERED ◀──Stop gate passes── GENERATING (≤3 sends-back) ─▶ FAILED
 ```
 

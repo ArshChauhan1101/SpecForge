@@ -7,70 +7,15 @@ each one, so these tests exercise the whole pipeline offline and for free.
 from __future__ import annotations
 
 import json
-import shutil
-import sys
 from pathlib import Path
 
 import pytest
 
 from specforge import runner
 from specforge.config import RUNTIME_DIR
-from specforge.repo import Snapshot, tree_hash
-from specforge.store import Store
-from tests.helpers import VALID_SECURITY_REVIEW, valid_plan
-
-ROOT = Path(__file__).resolve().parents[1]
-SAMPLE_REPO = ROOT / "tests" / "fixtures" / "sample_repo"
-REQUEST = "Add a remember me checkbox to the login page"
-
-
-class Pipeline:
-    def __init__(self, tmp: Path, monkeypatch):
-        self.tmp = tmp
-        snap = tmp / "repos" / "sample" / ("a" * 40)
-        shutil.copytree(SAMPLE_REPO, snap)
-        shutil.move(str(snap / ".claude"), str(snap / ".claude.disabled"))
-        self.snapshot = Snapshot("https://github.com/example/sample", "example", "sample", "a" * 40, snap,
-                                 tree_hash(snap))
-        self.store = Store(tmp / "specforge.db")
-        self.record = tmp / "record.json"
-        self.script = tmp / "script.json"
-        self.bin = tmp / "claude"
-        self.bin.write_text(f"#!/bin/sh\nexec '{sys.executable}' '{ROOT / 'tests' / 'fake_claude.py'}' \"$@\"\n")
-        self.bin.chmod(0o755)
-        monkeypatch.setenv("FAKE_CLAUDE_SCRIPT", str(self.script))
-        monkeypatch.setenv("FAKE_CLAUDE_RECORD", str(self.record))
-        self.run_dir = runner.new_run(self.snapshot, REQUEST, self.store, runs_dir=tmp / "runs")
-        self.events: list[dict] = []
-
-    def play(self, turns=None, phase="plan", **extra) -> dict:
-        self.script.write_text(json.dumps({"turns": turns or [], **extra}))
-        return runner.run_phase(self.run_dir, phase, self.store, on_event=self.events.append,
-                                claude_bin=str(self.bin), model=None)
-
-    @property
-    def recorded(self) -> dict:
-        return json.loads(self.record.read_text())
-
-    def hook_rows(self) -> list[dict]:
-        return self.store.list_events(run_id=runner.load_run(self.run_dir)["run_id"])
-
-
-def write_plan(plan=None) -> dict:
-    return {"tool": "Write", "input": {"file_path": "{run_dir}/plan/plan.json",
-                                       "content": json.dumps(plan if plan is not None else valid_plan(), indent=2)}}
-
-
-REVIEW = {"subagent": "security-reviewer", "report": VALID_SECURITY_REVIEW,
-          "save_to": "{run_dir}/plan/security_review.md"}
-EXPLORE = [{"tool": "Read", "input": {"file_path": "{snapshot}/app.py"}},
-           {"tool": "Read", "input": {"file_path": "{snapshot}/templates/login.html"}}]
-
-
-@pytest.fixture
-def pipe(tmp_path, monkeypatch) -> Pipeline:
-    return Pipeline(tmp_path, monkeypatch)
-
+from specforge.repo import tree_hash
+from tests.helpers import valid_plan
+from tests.pipeline import EXPLORE, REQUEST, REVIEW, write_plan
 
 # ----------------------------------------------------------------------- setup
 
