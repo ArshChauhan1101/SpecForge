@@ -11,7 +11,10 @@ data/
     ├── repo_overview.md                  # built by repo.py, injected by SessionStart
     ├── plan/plan.json                    # Impact Plan (schema: contracts/plan.schema.json)
     ├── plan/security_review.md           # security-reviewer subagent report
+    ├── plan_review.md                    # plan rendered for the human (written by the app)
     ├── approval.json                     # Approval (written by the app only)
+    ├── history/plan-<n>/                 # earlier plan versions (after questions / re-planning)
+    ├── logs/<phase>.jsonl                # redacted stream-json transcript of each Claude Code run
     └── output/
         ├── changes.json                  # Change manifest (schema: contracts/changes.schema.json)
         ├── files/<repo-relative path>    # full new contents for each changed/new file
@@ -28,9 +31,13 @@ data/
 | commit | str | 40-char SHA |
 | request | str | the user's change request |
 | phase | `plan` \| `generate` | current phase |
-| status | see state machine | CONNECTED, PLANNING, AWAITING_APPROVAL, NEEDS_ATTENTION, GENERATING, DELIVERED, FAILED |
+| status | see state machine | CONNECTED, PLANNING, NEEDS_INPUT, AWAITING_APPROVAL, NEEDS_ATTENTION, GENERATING, DELIVERED, FAILED |
 | gate_blocks | {plan: int, generate: int} | Stop-gate send-backs so far (max 3) |
 | snapshot_hash | str | hash of the snapshot tree at clone time (SC-003 check) |
+| gate_issues | list[str] | why the gate or runner stopped (shown to the user) |
+| questions | list[str] | clarifying questions when status is NEEDS_INPUT |
+| plan_sha256 | str | hash of plan.json when the plan phase passed |
+| sessions | list | one entry per Claude Code run: phase, exit code, session id, turns, result |
 
 ## plan.json (Impact Plan) — key fields
 

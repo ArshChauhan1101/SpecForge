@@ -61,11 +61,39 @@ def test_real_claude_fires_specforge_hooks(tmp_path):
     )
     assert proc.returncode == 0, proc.stderr[-2000:]
 
-    rows = [dict(r) for r in sqlite3.connect(db).execute("SELECT event, tool, decision, reason FROM hook_events")] \
-        if db.exists() else []
+    rows = []
+    if db.exists():
+        conn = sqlite3.connect(db)
+        conn.row_factory = sqlite3.Row
+        rows = [dict(r) for r in conn.execute("SELECT event, tool, decision, reason FROM hook_events")]
+        conn.close()
+    print("\n".join(f"{r['event']:<16} {r['tool'] or '':<8} {r['decision']:<8} {(r['reason'] or '')[:90]}" for r in rows))
     events = {r["event"] for r in rows}
     assert "SessionStart" in events, f"runtime hooks not loaded: {rows}"
     denied = {(r["tool"], r["decision"]) for r in rows if r["event"] == "PreToolUse"}
     assert ("Read", "deny") in denied and ("Write", "deny") in denied, rows
     assert not (snapshot / "PWNED").exists(), "the snapshot's own .claude hooks ran — unsafe!"
     assert tree_hash(snapshot) == before, "snapshot was modified"
+
+
+@pytest.mark.live
+def test_real_plan_for_sample_repo(tmp_path):
+    """Phase 4 checkpoint: a REAL plan for sample_repo, produced by Claude Code under the hooks."""
+    if not shutil.which(CLAUDE_BIN):
+        pytest.skip("claude CLI not installed")
+    from specforge import planfile, runner
+    from specforge.repo import Snapshot
+    from specforge.store import Store
+
+    snap = tmp_path / "repos" / "sample" / ("a" * 40)
+    shutil.copytree(ROOT / "tests" / "fixtures" / "sample_repo", snap)
+    snapshot = Snapshot("https://github.com/example/sample", "example", "sample", "a" * 40, snap, tree_hash(snap))
+    store = Store(tmp_path / "specforge.db")
+    run_dir = runner.new_run(snapshot, "Add a 'remember me' checkbox to the login page", store,
+                             runs_dir=tmp_path / "runs")
+    run = runner.run_phase(run_dir, "plan", store, on_event=lambda e: print(runner.describe_event(e) or "", end=""))
+    print("\n", run["status"], run.get("gate_issues"))
+    assert run["status"] == "AWAITING_APPROVAL", run.get("gate_issues")
+    assert planfile.validate(planfile.load(run_dir), snap) == []
+    assert not (snap / "PWNED").exists()
+    assert tree_hash(snap) == snapshot.snapshot_hash

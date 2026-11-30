@@ -110,7 +110,7 @@ logged the run. The live test produces a real plan for `sample_repo`.
 
 ### Tests
 
-- [ ] T024 [P] [US1] `tests/test_repo.py`:
+- [X] T024 [P] [US1] `tests/test_repo.py`:
   - clone from a local bare repo (file:// URL) records the commit;
   - `.claude/` is renamed to `.claude.disabled`;
   - the token is not in `.git/config`;
@@ -118,20 +118,20 @@ logged the run. The live test produces a real plan for `sample_repo`.
   - the snapshot hash is stable.
 
   Covers FR-001 to FR-003.
-- [ ] T025 [P] [US1] `tests/fake_claude.py` + `tests/test_runner.py`. The fake CLI reads a script of tool calls and pipes each through the real `runtime/.claude/settings.json` hooks, honouring deny decisions and continuing on Stop blocks. Assert:
+- [X] T025 [P] [US1] `tests/fake_claude.py` + `tests/test_runner.py`. The fake CLI reads a script of tool calls and pipes each through the real `runtime/.claude/settings.json` hooks, honouring deny decisions and continuing on Stop blocks. Assert:
   - the command line has `cwd=runtime`, `--setting-sources project`, `--add-dir` and the env vars;
   - stream events are parsed;
   - the status transitions to AWAITING_APPROVAL, or NEEDS_ATTENTION after 3 blocks.
 
 ### Implementation
 
-- [ ] T026 [P] [US1] Implement `specforge/repo.py`: `connect(url, token=None)` → snapshot (shallow clone, tokenless remote, neutralize `.claude/`, hash); `build_overview(snapshot)` → `repo_overview.md` (≤ 12k chars; tree summary, detected frameworks, routes, templates, models/migrations, env var names)
-- [ ] T027 [US1] Implement `specforge/runner.py`:
+- [X] T026 [P] [US1] Implement `specforge/repo.py`: `connect(url, token=None)` → snapshot (shallow clone, tokenless remote, neutralize `.claude/`, hash); `build_overview(snapshot)` → `repo_overview.md` (≤ 12k chars; tree summary, detected frameworks, routes, templates, models/migrations, env var names)
+- [X] T027 [US1] Implement `specforge/runner.py`:
   - `new_run(snapshot, request)` writes `run.json`;
   - `run_phase(run, phase, on_event)` builds `claude -p <prompt> --output-format stream-json --verbose --setting-sources project --add-dir … --permission-mode acceptEdits --disallowedTools WebFetch WebSearch` with the env vars, and streams events to the callback;
   - after the run, verify the snapshot hash is unchanged (SC-003).
-- [ ] T028 [P] [US1] Implement `specforge/planfile.py`: load and validate (reusing `_plan_rules.py`), `sha256`, and `to_markdown()` (all sections from FR-006 as readable tables)
-- [ ] T029 [US1] Handle vague requests (FR-005): if the agent ends with `open_questions` and no plan, the runner sets status NEEDS_INPUT and the questions are shown to the user
+- [X] T028 [P] [US1] Implement `specforge/planfile.py`: load and validate (reusing `_plan_rules.py`), `sha256`, and `to_markdown()` (all sections from FR-006 as readable tables)
+- [X] T029 [US1] Handle vague requests (FR-005): if the agent ends with `open_questions` and no plan, the runner sets status NEEDS_INPUT and the questions are shown to the user
 
 **Checkpoint**: MVP. A plan for a real repository, produced under the guardrails.
 

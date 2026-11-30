@@ -28,9 +28,10 @@ and the official hooks reference (code.claude.com/docs/en/hooks) on 2026-11-30.
      development sessions in this repo.
   3. `--setting-sources project` keeps the user's personal hooks and permissions out of SpecForge
      runs, so behaviour is reproducible.
-- **To verify early (task T006)**: a smoke run confirms that `runtime/.claude/settings.json` is
-  loaded from the working directory and nothing else is. If not, fall back to
-  `--settings runtime/.claude/settings.json`.
+- **Verified live (2026-11-30, `pytest -m live`)**: with `cwd=runtime/` and `--setting-sources project`,
+  real Claude Code loaded `runtime/.claude/settings.json`. SessionStart fired, a Read of `.env` and a
+  Write into the snapshot were denied, the snapshot's own malicious SessionStart hook did not run,
+  and the snapshot hash was unchanged. The `--settings` fallback is not needed.
 - **Extra defence**: after cloning, the snapshot's `.claude/` folder is renamed to
   `.claude.disabled`. This edits only SpecForge's local snapshot, never the user's GitHub repo.
 
@@ -84,9 +85,11 @@ From the reference:
 ## R7. Repository access
 
 - **Decision**: `git clone --depth 1` into `data/repos/<owner>__<name>/<sha>/`, recording the
-  commit SHA. Private repos use a fine-grained read-only token from `.env` (`GITHUB_TOKEN`), passed
-  only for the clone. The remote URL is reset to the tokenless form afterwards, so the token never
-  sits in `.git/config`.
+  commit SHA. Private repos use a fine-grained read-only token (`GITHUB_TOKEN`). It is passed only to
+  the clone, as a one-off `http.extraHeader` through `GIT_CONFIG_*` environment variables. So it
+  is never in argv, the remote URL or `.git/config`. The runner also strips `GITHUB_TOKEN` and
+  `ANTHROPIC_API_KEY` from the agent's environment: an API key would switch Claude Code to paid
+  API billing.
 - **Rationale**: free and works offline after cloning. The guard hooks additionally block reading
   `.git/` internals.
 
