@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SpecForge Impact Plan",
+  "type": "object",
+  "required": ["title", "summary", "request", "assumptions", "requirements", "impacted_files", "impact",
+               "new_variables", "dynamic_values", "security_risks", "tests", "rollout"],
+  "properties": {
+    "title": {"type": "string", "minLength": 3},
+    "summary": {"type": "string", "minLength": 10},
+    "request": {"type": "string"},
+    "assumptions": {"type": "array", "items": {"type": "string"}},
+    "open_questions": {"type": "array", "items": {"type": "string"}},
+    "requirements": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["id", "text"],
+      "properties": {"id": {"type": "string", "pattern": "^FR-\\d{2,}$"}, "text": {"type": "string", "minLength": 5}}}},
+    "impacted_files": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["path", "change", "location", "reason", "requirement_ids"],
+      "properties": {
+        "path": {"type": "string"},
+        "change": {"enum": ["modify", "create", "delete"]},
+        "location": {"type": "string"},
+        "reason": {"type": "string"},
+        "requirement_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}}}}},
+    "impact": {"type": "object", "required": ["ui", "frontend", "backend", "database"],
+      "additionalProperties": {"$ref": "#/$defs/layer"},
+      "properties": {"ui": {"$ref": "#/$defs/layer"}, "frontend": {"$ref": "#/$defs/layer"},
+                     "backend": {"$ref": "#/$defs/layer"}, "database": {"$ref": "#/$defs/layer"}}},
+    "new_variables": {"type": "array", "items": {
+      "type": "object", "required": ["name", "type", "scope", "defined_in", "purpose"],
+      "properties": {"name": {"type": "string"}, "type": {"type": "string"}, "scope": {"type": "string"},
+                     "defined_in": {"type": "string"}, "purpose": {"type": "string"}}}},
+    "dynamic_values": {"type": "array", "items": {
+      "type": "object", "required": ["value", "currently", "recommendation", "name"],
+      "properties": {"value": {"type": "string"}, "currently": {"type": "string"},
+                     "recommendation": {"enum": ["env", "config", "derived", "feature_flag"]},
+                     "name": {"type": "string"}}}},
+    "security_risks": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["id", "category", "description", "severity", "mitigation"],
+      "properties": {"id": {"type": "string", "pattern": "^SR-\\d{2,}$"},
+                     "category": {"enum": ["data_leak", "authz", "authn", "input_validation", "secrets",
+                                           "injection", "privacy", "dependency", "none"]},
+                     "description": {"type": "string"}, "severity": {"enum": ["low", "medium", "high", "critical"]},
+                     "mitigation": {"type": "string"}}}},
+    "tests": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["requirement_id", "description", "file"],
+      "properties": {"requirement_id": {"type": "string"}, "description": {"type": "string"}, "file": {"type": "string"}}}},
+    "rollout": {"type": "object", "required": ["steps", "rollback"],
+      "properties": {"steps": {"type": "array", "minItems": 1, "items": {"type": "string"}}, "rollback": {"type": "string"}}}
+  },
+  "$defs": {
+    "layer": {"type": "object", "required": ["summary", "details"],
+      "properties": {"summary": {"type": "string", "minLength": 3}, "details": {"type": "array", "items": {"type": "string"}}}}
+  }
+}

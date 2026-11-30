@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SpecForge Change Manifest",
+  "type": "object",
+  "required": ["plan_sha256", "changes"],
+  "properties": {
+    "plan_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "changes": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["path", "change", "requirement_ids", "summary"],
+      "properties": {"path": {"type": "string"}, "change": {"enum": ["modify", "create", "delete"]},
+                     "requirement_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                     "summary": {"type": "string"}}}}
+  }
+}
