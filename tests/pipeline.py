@@ -95,3 +95,21 @@ def generate_steps(snapshot: Path, plan_sha: str, files: dict[str, str] | None =
     steps.append({"tool": "Write", "input": {"file_path": "{run_dir}/output/changes.json",
                                              "content": json.dumps(manifest)}})
     return steps
+
+
+def make_origin(tmp: Path) -> str:
+    """A local bare git repo holding sample_repo; returns its file:// URL (stands in for GitHub)."""
+    import subprocess
+
+    work = tmp / "origin-work"
+    shutil.copytree(SAMPLE_REPO, work)
+
+    def git(*args: str, cwd: Path = work) -> None:
+        subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+
+    git("init", "-q", "-b", "main")
+    git("add", "-A", "-f")
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "init")
+    bare = tmp / "sample.git"
+    git("clone", "-q", "--bare", str(work), str(bare), cwd=tmp)
+    return f"file://{bare}"

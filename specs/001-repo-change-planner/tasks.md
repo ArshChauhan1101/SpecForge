@@ -170,13 +170,13 @@ is unchanged; editing the plan after approval makes the hook deny generation.
 
 ## Phase 7: Window (spans US1, US3, US4)
 
-- [ ] T036 Implement `app.py` (Streamlit, minimal Linear-style CSS):
+- [X] T036 Implement `app.py` (Streamlit, minimal Linear-style CSS):
   - Connect (URL, optional token from `.env`) → Request box;
   - live run progress from stream events;
   - Plan review (rendered Markdown + raw JSON editor) with Approve, Request changes and Discard;
   - Code view (per-file diff and full file with copy, download patch and zip);
   - Logs tab (`?view=logs`): event table, deny/block counts, timeline.
-- [ ] T037 `tests/test_app.py`: Streamlit AppTest smoke tests with the fake CLI: connect → plan → approve → code → logs, with no exceptions
+- [X] T037 `tests/test_app.py`: Streamlit AppTest smoke tests with the fake CLI: connect → plan → approve → code → logs, with no exceptions
 
 ---
 
