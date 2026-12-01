@@ -182,9 +182,9 @@ is unchanged; editing the plan after approval makes the hook deny generation.
 
 ## Phase 8: Polish
 
-- [ ] T038 [P] Write `README.md`: what it is, the hooks table, run, test and demo commands (from quickstart.md)
-- [ ] T039 Run the quickstart validation, then the live smoke test once (`pytest -m live`), and record the result in `quickstart.md`
-- [ ] T040 Update `.specify/memory/constitution.md` only if implementation forced a principle change (expected: none)
+- [X] T038 [P] Write `README.md`: what it is, the hooks table, run, test and demo commands (from quickstart.md)
+- [X] T039 Run the quickstart validation, then the live smoke test once (`pytest -m live`), and record the result in `quickstart.md`
+- [X] T040 Update `.specify/memory/constitution.md` only if implementation forced a principle change (expected: none)
 
 ---
 

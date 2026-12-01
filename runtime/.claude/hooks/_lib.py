@@ -150,8 +150,20 @@ class Ctx:
         return self.run.get("run_id") if self.run else None
 
     @property
+    def session_results_dir(self) -> Optional[Path]:
+        """Where Claude Code saves THIS session's oversized outputs (e.g. a long SessionStart context).
+
+        transcript_path is ~/.claude/projects/<project>/<session>.jsonl; the outputs live in
+        ~/.claude/projects/<project>/<session>/tool-results/. Only this session's folder is readable.
+        """
+        tp = self.inp.get("transcript_path")
+        if not tp or not str(tp).endswith(".jsonl"):
+            return None
+        return Path(tp).resolve().with_suffix("") / "tool-results"
+
+    @property
     def read_roots(self) -> list[Path]:
-        return [r for r in (self.snapshot, self.run_dir, RUNTIME_DIR) if r is not None]
+        return [r for r in (self.snapshot, self.run_dir, RUNTIME_DIR, self.session_results_dir) if r is not None]
 
     @property
     def plan_path(self) -> Optional[Path]:

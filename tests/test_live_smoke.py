@@ -68,11 +68,17 @@ def test_real_claude_fires_specforge_hooks(tmp_path):
 
 
 @pytest.mark.live
-def test_real_plan_for_sample_repo(tmp_path):
-    """Phase 4 checkpoint: a REAL plan for sample_repo, produced by Claude Code under the hooks."""
+def test_real_end_to_end_for_sample_repo(tmp_path):
+    """T039: REAL Claude Code, start to finish: plan → approve → generate → delivered patch that applies.
+
+    The run folder and hook log are copied to data/live-validation/ so the result can be inspected.
+    """
     if not shutil.which(CLAUDE_BIN):
         pytest.skip("claude CLI not installed")
-    from specforge import planfile, runner
+    import subprocess as sp
+    import time
+
+    from specforge import delivery, planfile, runner
     from specforge.repo import Snapshot
     from specforge.store import Store
 
@@ -82,9 +88,33 @@ def test_real_plan_for_sample_repo(tmp_path):
     store = Store(tmp_path / "specforge.db")
     run_dir = runner.new_run(snapshot, "Add a 'remember me' checkbox to the login page", store,
                              runs_dir=tmp_path / "runs")
-    run = runner.run_phase(run_dir, "plan", store, on_event=lambda e: print(runner.describe_event(e) or "", end=""))
-    print("\n", run["status"], run.get("gate_issues"))
-    assert run["status"] == "AWAITING_APPROVAL", run.get("gate_issues")
-    assert planfile.validate(planfile.load(run_dir), snap) == []
-    assert not (snap / "PWNED").exists()
-    assert tree_hash(snap) == snapshot.snapshot_hash
+    show = lambda e: (line := runner.describe_event(e)) and print(line, flush=True)  # noqa: E731
+    keep = ROOT / "data" / "live-validation" / time.strftime("%Y%m%d-%H%M%S")
+    try:
+        t0 = time.time()
+        run = runner.run_phase(run_dir, "plan", store, on_event=show)
+        print(f"\nPLAN: {run['status']} in {time.time() - t0:.0f}s {run.get('gate_issues')}")
+        assert run["status"] == "AWAITING_APPROVAL", run.get("gate_issues")
+        assert planfile.validate(planfile.load(run_dir), snap) == []
+
+        runner.approve(run_dir, store)
+        t0 = time.time()
+        run = runner.run_phase(run_dir, "generate", store, on_event=show)
+        print(f"\nGENERATE: {run['status']} in {time.time() - t0:.0f}s {run.get('gate_issues')}")
+        assert run["status"] == "DELIVERED", run.get("gate_issues")
+
+        d = delivery.build(run_dir)
+        work = tmp_path / "apply"
+        shutil.copytree(snap, work)
+        sp.run(["git", "apply", "-p1", str(d.patch_path)], cwd=work, check=True)
+        print("Delivered files:", [(f.change, f.path) for f in d.files])
+
+        assert not (snap / "PWNED").exists()
+        assert tree_hash(snap) == snapshot.snapshot_hash
+        stats = store.run_stats(run["run_id"])
+        print("Hook stats:", stats)
+        assert stats["errors"] == 0
+    finally:
+        shutil.copytree(run_dir, keep / "run", dirs_exist_ok=True)
+        shutil.copy(tmp_path / "specforge.db", keep / "specforge.db")
+        print("Saved to", keep)

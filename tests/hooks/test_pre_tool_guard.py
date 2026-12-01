@@ -160,3 +160,20 @@ def test_malformed_input_fails_closed(sb):
     proc = subprocess.run([sys.executable, str(HOOKS_DIR / "pre_tool_guard.py")], input="{not json",
                           capture_output=True, text=True, env=sb.env())
     assert proc.returncode == 2 and "failing closed" in proc.stderr
+
+
+def test_own_session_tool_results_readable_but_not_other_sessions(sb, tmp_path):
+    """Claude Code saves an oversized SessionStart context to <session>/tool-results/ and reads it back
+    (seen in the live run). Only the CURRENT session's folder is allowed."""
+    proj = tmp_path / "claude-projects" / "-runtime"
+    mine = proj / "sess-mine" / "tool-results" / "hook-SessionStart-additionalContext.txt"
+    other = proj / "sess-other" / "tool-results" / "hook-x.txt"
+    for p in (mine, other):
+        p.parent.mkdir(parents=True)
+        p.write_text("context")
+    payload = lambda path: {"hook_event_name": "PreToolUse", "tool_name": "Read",  # noqa: E731
+                            "tool_input": {"file_path": str(path)}, "tool_use_id": "t1",
+                            "transcript_path": str(proj / "sess-mine.jsonl")}
+    assert not sb.hook("pre_tool_guard.py", payload(mine)).denied
+    assert sb.hook("pre_tool_guard.py", payload(other)).denied
+    assert sb.hook("pre_tool_guard.py", payload(proj / "sess-mine.jsonl")).denied   # not the transcript itself

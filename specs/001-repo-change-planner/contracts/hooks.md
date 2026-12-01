@@ -24,7 +24,9 @@ With no active run (no `SPECFORGE_RUN_DIR`), guards still deny every write and e
 
 1. `WebFetch`/`WebSearch` → **deny** ("no network: repository code stays local").
 2. Any path argument (`file_path`, `path`, `notebook_path`; Glob/Grep `path`) that resolves
-   outside {snapshot dir, run dir} → **deny**.
+   outside {snapshot dir, run dir, `runtime/`, this session's `<transcript>/tool-results/`} → **deny**.
+   (Claude Code saves oversized outputs, such as a long SessionStart context, in the session's
+   `tool-results/` folder and reads them back. Only the current session's folder is allowed.)
 3. Path matching a secret pattern (`.env`, `.env.*` except `.env.example`, `*.pem`, `*.key`,
    `id_rsa*`, `*credentials*`, `*.p12`, `secrets.*`, `.npmrc`, `.pypirc`) or inside `.git/` →
    **deny** (Read, Grep, Glob and Bash).
