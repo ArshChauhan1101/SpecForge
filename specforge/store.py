@@ -48,6 +48,17 @@ CREATE TABLE IF NOT EXISTS approvals (
 """
 
 
+# Plain-language names for hook decisions (shown in the log view).
+DECISION_LABELS = {
+    "allow": "allowed",
+    "deny": "blocked",
+    "block": "sent back to fix",
+    "pass": "passed",
+    "context": "context added",
+    "error": "hook error",
+}
+
+
 def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -98,18 +109,63 @@ class Store:
 
     # -------------------------------------------------------------- events
     def list_events(self, run_id: str | None = None, events: list[str] | None = None,
-                    decisions: list[str] | None = None, limit: int = 2000) -> list[dict[str, Any]]:
-        clauses, params = [], []
-        if run_id:
-            clauses.append("run_id = ?")
-            params.append(run_id)
-        if events:
-            clauses.append(f"event IN ({','.join('?' * len(events))})")
-            params += events
-        if decisions:
-            clauses.append(f"decision IN ({','.join('?' * len(decisions))})")
-            params += decisions
-        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+                    decisions: list[str] | None = None, tools: list[str] | None = None,
+                    limit: int = 2000) -> list[dict[str, Any]]:
+        """Hook decisions in the order they happened, optionally filtered."""
+        where, params = self._where(run_id, events=events, decisions=decisions, tools=tools)
         with self.connect() as conn:
             rows = conn.execute(f"SELECT * FROM hook_events {where} ORDER BY id LIMIT ?", (*params, limit)).fetchall()
         return [dict(r) for r in rows]
+
+    def run_stats(self, run_id: str) -> dict[str, Any]:
+        """Headline numbers for one run: checks, blocks, send-backs, errors and time spent in hooks."""
+        with self.connect() as conn:
+            r = conn.execute(
+                "SELECT COUNT(*) AS total, "
+                "SUM(decision = 'deny') AS blocked, SUM(decision = 'block') AS sent_back, "
+                "SUM(decision = 'error') AS errors, COALESCE(SUM(latency_ms), 0) AS total_ms, "
+                "COALESCE(AVG(latency_ms), 0) AS avg_ms, COALESCE(MAX(latency_ms), 0) AS max_ms "
+                "FROM hook_events WHERE run_id = ?", (run_id,)).fetchone()
+        d = dict(r)
+        for k in ("blocked", "sent_back", "errors"):
+            d[k] = int(d[k] or 0)
+        return d
+
+    def event_counts(self, run_id: str | None = None) -> list[dict[str, Any]]:
+        """How many times each hook event produced each decision."""
+        where, params = self._where(run_id)
+        with self.connect() as conn:
+            rows = conn.execute(f"SELECT event, decision, COUNT(*) AS n FROM hook_events {where} "
+                                "GROUP BY event, decision ORDER BY event, decision", params).fetchall()
+        return [dict(r) for r in rows]
+
+    def latency_by_event(self, run_id: str | None = None) -> list[dict[str, Any]]:
+        """Per hook event: number of runs, average and worst latency (plan target: < 200 ms)."""
+        where, params = self._where(run_id)
+        with self.connect() as conn:
+            rows = conn.execute(f"SELECT event, COUNT(*) AS n, AVG(latency_ms) AS avg_ms, MAX(latency_ms) AS max_ms, "
+                                f"SUM(latency_ms) AS total_ms FROM hook_events {where} GROUP BY event ORDER BY event",
+                                params).fetchall()
+        return [dict(r) for r in rows]
+
+    def runs_with_events(self, limit: int = 100) -> list[dict[str, Any]]:
+        """Runs that have hook activity, newest first (includes runs started outside the app)."""
+        with self.connect() as conn:
+            rows = conn.execute("SELECT run_id, COUNT(*) AS n, MIN(ts) AS first_ts, MAX(ts) AS last_ts "
+                                "FROM hook_events WHERE run_id IS NOT NULL GROUP BY run_id "
+                                "ORDER BY last_ts DESC LIMIT ?", (limit,)).fetchall()
+        return [dict(r) for r in rows]
+
+    @staticmethod
+    def _where(run_id: str | None, **filters: list[str] | None) -> tuple[str, list[Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if run_id:
+            clauses.append("run_id = ?")
+            params.append(run_id)
+        for column, values in (("event", filters.get("events")), ("decision", filters.get("decisions")),
+                               ("tool", filters.get("tools"))):
+            if values:
+                clauses.append(f"{column} IN ({','.join('?' * len(values))})")
+                params += values
+        return (f"WHERE {' AND '.join(clauses)}" if clauses else ""), params

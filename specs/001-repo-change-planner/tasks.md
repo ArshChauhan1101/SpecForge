@@ -163,8 +163,8 @@ is unchanged; editing the plan after approval makes the hook deny generation.
 
 ## Phase 6: User Story 4 — See what the guardrails did (P3)
 
-- [ ] T034 [P] [US4] `tests/test_store_events.py`: events per run in order; filters by event/decision; summary counts
-- [ ] T035 [US4] Add log queries to `specforge/store.py` (by run, event type and decision, plus counts and latency totals)
+- [X] T034 [P] [US4] `tests/test_store_events.py`: events per run in order; filters by event/decision; summary counts
+- [X] T035 [US4] Add log queries to `specforge/store.py` (by run, event type and decision, plus counts and latency totals)
 
 ---
 
